@@ -16,6 +16,7 @@
     "generate:importmap": "npm run payload -- generate:importmap",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "check:access": "node --env-file=.env scripts/check-access.mjs",
     "test": "vitest run"
   },
   "dependencies": {

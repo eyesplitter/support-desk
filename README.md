@@ -158,6 +158,7 @@ and the assistant says it is not set up.
 
 ```bash
 npm test             # unit tests
+npm run check:access # role and upload rules against the running local server
 npm run lint
 npm run typecheck
 ```
@@ -180,9 +181,11 @@ Unit tests cover the code where a mistake is most expensive and least visible:
 - the assistant's field context: help text and options are included, hidden fields are not;
 - the rate limiter.
 
-Access rules, uploads and CSRF were checked by hand against a running instance, with a
-script that logs in as each role and attempts the forbidden operations. Turning that
-script into integration tests is the first thing I would add.
+Access rules, uploads and CSRF are checked against a running, seeded instance by
+[scripts/check-access.mjs](scripts/check-access.mjs) (`npm run check:access`). It logs in
+as each role and attempts what that role must not be able to do: 22 checks, all of them
+read-only or expected to be refused. It needs a running server, so it is not part of
+`npm test`; turning it into integration tests is the first thing I would add.
 
 ## Deliberately skipped
 
@@ -196,7 +199,10 @@ script into integration tests is the first thing I would add.
 - **Direct-to-bucket uploads.** They would lift the 4 MB limit but move type checking out
   of the server.
 - **Bulk actions across pages.** The custom actions work on the rows ticked on the current
-  page (up to 100). Applying one to every match of a filter belongs in a background job.
+  page (up to 100). Each ticket is updated on its own, so that the access rules and the
+  workflow apply per ticket and the response can say why a ticket was skipped; 100 tickets
+  take about 2.5 seconds on the deployed app. Applying an action to every match of a
+  filter belongs in a background job.
 - **End-to-end browser tests.**
 
 ## With more time
