@@ -1,6 +1,6 @@
 'use client'
 
-import { Button, toast, useAuth, useSelection } from '@payloadcms/ui'
+import { Button, toast, useAuth, useConfig, useSelection } from '@payloadcms/ui'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import React, { useState } from 'react'
@@ -9,16 +9,18 @@ import type { BulkAction, BulkActionResult } from '../collections/Tickets/bulkAc
 
 import './TicketListToolbar.scss'
 
-const LIST_PATH = '/admin/collections/tickets'
+const SLUG = 'tickets'
 const UNFINISHED = 'open,in_progress,waiting_on_customer'
 
+type Condition = [field: string, operator: string, value: string]
+
 /** Builds a list URL in the shape Payload's own filter UI produces, so the filters stay editable. */
-function filterURL(conditions: [field: string, operator: string, value: string][]): string {
+function filterURL(listPath: string, conditions: Condition[]): string {
   const params = new URLSearchParams()
   conditions.forEach(([field, operator, value], index) => {
     params.set(`where[or][0][and][${index}][${field}][${operator}]`, value)
   })
-  return `${LIST_PATH}?${params.toString()}`
+  return `${listPath}?${params.toString()}`
 }
 
 const ACTIONS: { action: BulkAction; label: string }[] = [
@@ -39,6 +41,12 @@ function summarize({ failed, updated }: BulkActionResult): string {
  */
 export const TicketListToolbar: React.FC = () => {
   const { user } = useAuth()
+  // The admin and API prefixes are configurable in Payload, so they are read, not assumed.
+  const {
+    config: { routes },
+  } = useConfig()
+  const listPath = `${routes.admin}/collections/${SLUG}`
+  const filter = (conditions: Condition[]) => filterURL(listPath, conditions)
   // Only the rows ticked on this page: "select all across pages" is not expanded here.
   const { selectedIDs, toggleAll } = useSelection()
   const router = useRouter()
@@ -47,16 +55,16 @@ export const TicketListToolbar: React.FC = () => {
   // A function builds its URL on click: a timestamp rendered into the markup
   // would differ between the server render and hydration.
   const quickFilters: { href: (() => string) | string; label: string }[] = [
-    { href: LIST_PATH, label: 'All' },
+    { href: listPath, label: 'All' },
     {
-      href: filterURL([
+      href: filter([
         ['assignee', 'equals', String(user?.id ?? '')],
         ['status', 'in', UNFINISHED],
       ]),
       label: 'My queue',
     },
     {
-      href: filterURL([
+      href: filter([
         ['assignee', 'exists', 'false'],
         ['status', 'equals', 'open'],
       ]),
@@ -64,14 +72,14 @@ export const TicketListToolbar: React.FC = () => {
     },
     {
       href: () =>
-        filterURL([
+        filter([
           ['dueAt', 'less_than', new Date().toISOString()],
           ['status', 'in', UNFINISHED],
         ]),
       label: 'Overdue',
     },
     {
-      href: filterURL([
+      href: filter([
         ['priority', 'equals', 'urgent'],
         ['status', 'in', UNFINISHED],
       ]),
@@ -82,7 +90,7 @@ export const TicketListToolbar: React.FC = () => {
   const run = async (action: BulkAction) => {
     setPending(true)
     try {
-      const response = await fetch('/api/tickets/bulk-action', {
+      const response = await fetch(`${routes.api}/${SLUG}/bulk-action`, {
         body: JSON.stringify({ action, ids: selectedIDs.map(Number) }),
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },

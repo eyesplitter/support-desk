@@ -159,6 +159,10 @@ export const Tickets: CollectionConfig = {
       name: 'overdue',
       type: 'checkbox',
       admin: {
+        components: {
+          // A red "Overdue" badge in the list instead of the default true/false.
+          Cell: '/components/OverdueCell#OverdueCell',
+        },
         condition: onlyOnExisting,
         description:
           'Calculated: the deadline has passed and the ticket is not resolved or closed.',
