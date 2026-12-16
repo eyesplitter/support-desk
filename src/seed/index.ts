@@ -31,7 +31,9 @@ import {
   tickets_rels,
 } from '../payload-generated-schema'
 import config from '../payload.config'
-import { commentContent, TAGS, ticketContent } from './content'
+import type { TicketContent } from './content'
+
+import { commentThread, TAGS, ticketContent } from './content'
 
 const COUNTS = { agents: 8, customers: 400, tickets: 3000 }
 const HISTORY_DAYS = 180
@@ -204,18 +206,20 @@ log(`Uploaded ${attachmentIds.length} attachments`)
 // --- Tickets -------------------------------------------------------------
 type TicketPlan = {
   commentAuthor: number
+  content: TicketContent
   /** Comments are written between creation and this moment. */
   lastActivity: number
   row: typeof tickets.$inferInsert
-  tags: string[]
 }
+
+const usedSubjects = new Set<string>()
 
 const ticketPlans: TicketPlan[] = Array.from({ length: COUNTS.tickets }, () => {
   const createdAt =
     now.getTime() - faker.number.int({ max: HISTORY_DAYS * DAY, min: 10 * 60 * 1000 })
   const status = statusForAge(now.getTime() - createdAt)
   const priority: TicketPriority = weighted({ high: 22, low: 20, normal: 50, urgent: 8 })
-  const content = ticketContent(faker)
+  const content = ticketContent(faker, usedSubjects)
 
   // The workflow requires an owner once work has started; see domain/ticketWorkflow.ts.
   const hasAssignee =
@@ -236,6 +240,7 @@ const ticketPlans: TicketPlan[] = Array.from({ length: COUNTS.tickets }, () => {
 
   return {
     commentAuthor: assignee ?? faker.helpers.arrayElement(agentIds),
+    content,
     lastActivity,
     row: {
       assignee,
@@ -250,7 +255,6 @@ const ticketPlans: TicketPlan[] = Array.from({ length: COUNTS.tickets }, () => {
       subject: content.subject,
       updatedAt: iso(lastActivity),
     },
-    tags: content.tags,
   }
 })
 
@@ -265,7 +269,7 @@ for (const batch of batches(ticketPlans)) {
 
 // Many-to-many: one row per (ticket, tag) in the relationship table.
 const ticketTagRows = ticketPlans.flatMap((plan, index) =>
-  plan.tags.map((name, order) => ({
+  plan.content.tags.map((name, order) => ({
     order: order + 1,
     parent: ticketIds[index],
     path: 'tags',
@@ -280,24 +284,25 @@ log(`Created ${ticketIds.length} tickets with ${ticketTagRows.length} tag links`
 // --- Comments ------------------------------------------------------------
 const commentRows = ticketPlans.flatMap((plan, index) => {
   const created = new Date(plan.row.createdAt!).getTime()
-  const count =
-    plan.row.status === 'open'
-      ? faker.number.int({ max: 2, min: 0 })
-      : faker.number.int({ max: 7, min: 1 })
-  return Array.from({ length: count }, () => {
-    const at = iso(
-      faker.number.int({ max: Math.max(plan.lastActivity, created + 1), min: created }),
-    )
-    return {
-      ...commentContent(faker),
+  const status = plan.row.status as TicketStatus
+  const length =
+    status === 'open' ? faker.number.int({ max: 2, min: 0 }) : faker.number.int({ max: 7, min: 1 })
+  // Oldest first, so the thread reads in the order it was written.
+  const times = Array.from({ length }, () =>
+    faker.number.int({ max: Math.max(plan.lastActivity, created + 1), min: created }),
+  ).sort((a, b) => a - b)
+
+  return commentThread(faker, { content: plan.content, length, status }).map(
+    (comment, position) => ({
+      ...comment,
       author: faker.datatype.boolean(0.85)
         ? plan.commentAuthor
         : faker.helpers.arrayElement(agentIds),
-      createdAt: at,
+      createdAt: iso(times[position]),
       ticket: ticketIds[index],
-      updatedAt: at,
-    }
-  })
+      updatedAt: iso(times[position]),
+    }),
+  )
 })
 
 const commentIds: number[] = []
@@ -306,8 +311,9 @@ for (const batch of batches(commentRows)) {
   commentIds.push(...inserted.map(({ id }) => id))
 }
 
+// Comments that mention an attachment get one; a few others do too.
 const commentAttachmentRows = commentIds
-  .filter(() => faker.datatype.boolean(0.08))
+  .filter((_id, index) => /attach/i.test(commentRows[index].body) || faker.datatype.boolean(0.04))
   .flatMap((commentId) =>
     faker.helpers.arrayElements(attachmentIds, { max: 2, min: 1 }).map((attachmentsID, order) => ({
       attachmentsID,
