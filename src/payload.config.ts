@@ -46,14 +46,18 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  plugins: env.objectStorage
-    ? [
-        s3Storage({
-          bucket: env.objectStorage.bucket,
-          collections: {
-            [Attachments.slug]: true,
-          },
-          config: {
+  plugins: [
+    s3Storage({
+      // The plugin adds bookkeeping columns to the attachments table. Adding them
+      // even without a bucket keeps one schema, and one set of migrations, for
+      // local development and production.
+      alwaysInsertFields: true,
+      bucket: env.objectStorage?.bucket ?? '',
+      collections: {
+        [Attachments.slug]: true,
+      },
+      config: env.objectStorage
+        ? {
             credentials: {
               accessKeyId: env.objectStorage.accessKeyId,
               secretAccessKey: env.objectStorage.secretAccessKey,
@@ -62,10 +66,12 @@ export default buildConfig({
             // Cloudflare R2: path-style addressing and the literal region "auto".
             forcePathStyle: true,
             region: 'auto',
-          },
-        }),
-      ]
-    : [],
+          }
+        : {},
+      // Without a bucket (local development only) files go to ./media instead.
+      enabled: Boolean(env.objectStorage),
+    }),
+  ],
   secret: env.payloadSecret,
   sharp,
   typescript: {
