@@ -5,6 +5,7 @@ import { buildConfig } from 'payload'
 import sharp from 'sharp'
 import { fileURLToPath } from 'url'
 
+import { assistantEndpoint } from './assistant/endpoint'
 import { Attachments, MAX_UPLOAD_BYTES } from './collections/Attachments'
 import { Comments } from './collections/Comments'
 import { Customers } from './collections/Customers'
@@ -17,6 +18,10 @@ const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
   admin: {
+    components: {
+      // "Field help" button in the header of every admin page.
+      actions: ['/components/FieldAssistant#FieldAssistant'],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },
@@ -36,6 +41,7 @@ export default buildConfig({
     // so the local database is built exactly like production.
     push: false,
   }),
+  endpoints: [assistantEndpoint],
   // Nothing consumes GraphQL here; the admin uses REST. Less surface to secure.
   graphQL: {
     disable: true,

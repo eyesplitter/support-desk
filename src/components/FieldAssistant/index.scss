@@ -1,0 +1,124 @@
+.field-assistant {
+  &__toggle {
+    padding: 2px 12px;
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: 999px;
+    background: none;
+    color: var(--theme-elevation-800);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--theme-elevation-100);
+    }
+  }
+
+  &__panel {
+    position: fixed;
+    top: calc(var(--app-header-height) + 8px);
+    right: var(--gutter-h);
+    // Above the page, below Payload's drawers and modals.
+    z-index: var(--z-popup);
+    display: flex;
+    flex-direction: column;
+    width: min(380px, calc(100vw - 32px));
+    max-height: min(520px, calc(100vh - var(--app-header-height) - 24px));
+    border: 1px solid var(--theme-elevation-150);
+    border-radius: var(--style-radius-m);
+    background: var(--theme-bg);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+    // The app header this is rendered in sets nowrap.
+    white-space: normal;
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--theme-elevation-100);
+  }
+
+  &__close {
+    border: 0;
+    background: none;
+    color: inherit;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  &__log {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 120px;
+    padding: 14px;
+    overflow-y: auto;
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__hint {
+    color: var(--theme-elevation-500);
+  }
+
+  &__message {
+    max-width: 90%;
+    padding: 8px 10px;
+    border-radius: var(--style-radius-m);
+    // Answers are plain text: keep the model's line breaks, never render markup.
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+
+    &--user {
+      align-self: flex-end;
+      background: var(--theme-elevation-150);
+    }
+
+    &--assistant {
+      align-self: flex-start;
+      background: var(--theme-elevation-50);
+    }
+  }
+
+  &__error {
+    color: var(--theme-error-500);
+  }
+
+  &__form {
+    display: flex;
+    gap: 8px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--theme-elevation-100);
+
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 10px;
+      border: 1px solid var(--theme-elevation-150);
+      border-radius: var(--style-radius-s);
+      background: var(--theme-input-bg);
+      color: inherit;
+      font: inherit;
+    }
+
+    button {
+      padding: 6px 14px;
+      border: 0;
+      border-radius: var(--style-radius-s);
+      background: var(--theme-elevation-800);
+      color: var(--theme-elevation-0);
+      font: inherit;
+      cursor: pointer;
+
+      &:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+    }
+  }
+}
