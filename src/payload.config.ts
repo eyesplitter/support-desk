@@ -1,34 +1,74 @@
 import { postgresAdapter } from '@payloadcms/db-postgres'
-import { lexicalEditor } from '@payloadcms/richtext-lexical'
+import { s3Storage } from '@payloadcms/storage-s3'
 import path from 'path'
 import { buildConfig } from 'payload'
-import { fileURLToPath } from 'url'
 import sharp from 'sharp'
+import { fileURLToPath } from 'url'
 
+import { Attachments, MAX_UPLOAD_BYTES } from './collections/Attachments'
+import { Comments } from './collections/Comments'
+import { Customers } from './collections/Customers'
+import { Tags } from './collections/Tags'
+import { Tickets } from './collections/Tickets'
 import { Users } from './collections/Users'
-import { Media } from './collections/Media'
+import { env } from './env'
 
-const filename = fileURLToPath(import.meta.url)
-const dirname = path.dirname(filename)
+const dirname = path.dirname(fileURLToPath(import.meta.url))
 
 export default buildConfig({
   admin: {
-    user: Users.slug,
     importMap: {
       baseDir: path.resolve(dirname),
     },
+    meta: {
+      titleSuffix: ' | Support Desk',
+    },
+    user: Users.slug,
   },
-  collections: [Users, Media],
-  editor: lexicalEditor(),
-  secret: process.env.PAYLOAD_SECRET || '',
+  collections: [Tickets, Comments, Customers, Attachments, Users, Tags],
+  // Cookie-authenticated requests are accepted from these origins only.
+  csrf: env.allowedOrigins,
+  db: postgresAdapter({
+    pool: {
+      connectionString: env.databaseUrl,
+    },
+    // Schema changes go through migration files in every environment,
+    // so the local database is built exactly like production.
+    push: false,
+  }),
+  // Nothing consumes GraphQL here; the admin uses REST. Less surface to secure.
+  graphQL: {
+    disable: true,
+  },
+  plugins: env.objectStorage
+    ? [
+        s3Storage({
+          bucket: env.objectStorage.bucket,
+          collections: {
+            [Attachments.slug]: true,
+          },
+          config: {
+            credentials: {
+              accessKeyId: env.objectStorage.accessKeyId,
+              secretAccessKey: env.objectStorage.secretAccessKey,
+            },
+            endpoint: env.objectStorage.endpoint,
+            // Cloudflare R2: path-style addressing and the literal region "auto".
+            forcePathStyle: true,
+            region: 'auto',
+          },
+        }),
+      ]
+    : [],
+  secret: env.payloadSecret,
+  sharp,
   typescript: {
     outputFile: path.resolve(dirname, 'payload-types.ts'),
   },
-  db: postgresAdapter({
-    pool: {
-      connectionString: process.env.DATABASE_URL || '',
+  upload: {
+    abortOnLimit: true,
+    limits: {
+      fileSize: MAX_UPLOAD_BYTES,
     },
-  }),
-  sharp,
-  plugins: [],
+  },
 })

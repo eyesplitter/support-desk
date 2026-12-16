@@ -67,24 +67,39 @@ export interface Config {
   };
   blocks: {};
   collections: {
+    tickets: Ticket;
+    comments: Comment;
+    customers: Customer;
+    attachments: Attachment;
     users: User;
-    media: Media;
+    tags: Tag;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
     'payload-migrations': PayloadMigration;
   };
-  collectionsJoins: {};
+  collectionsJoins: {
+    tickets: {
+      comments: 'comments';
+    };
+    customers: {
+      tickets: 'tickets';
+    };
+  };
   collectionsSelect: {
+    tickets: TicketsSelect<false> | TicketsSelect<true>;
+    comments: CommentsSelect<false> | CommentsSelect<true>;
+    customers: CustomersSelect<false> | CustomersSelect<true>;
+    attachments: AttachmentsSelect<false> | AttachmentsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
-    media: MediaSelect<false> | MediaSelect<true>;
+    tags: TagsSelect<false> | TagsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
     'payload-migrations': PayloadMigrationsSelect<false> | PayloadMigrationsSelect<true>;
   };
   db: {
-    defaultIDType: string;
+    defaultIDType: number;
   };
   fallbackLocale: null;
   globals: {};
@@ -119,10 +134,123 @@ export interface UserAuthOperations {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tickets".
+ */
+export interface Ticket {
+  id: number;
+  /**
+   * One-line summary of the problem, as the customer would phrase it.
+   */
+  subject: string;
+  /**
+   * What happened, what was expected, and steps to reproduce. Plain text.
+   */
+  description: string;
+  /**
+   * Replies and internal notes, newest first. Add or edit them without leaving the ticket.
+   */
+  comments?: {
+    docs?: (number | Comment)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  /**
+   * Where the ticket is in the workflow. New tickets start as Open. Only certain moves are allowed, e.g. Open to In progress; the form tells you if a move is not.
+   */
+  status: 'open' | 'in_progress' | 'waiting_on_customer' | 'resolved' | 'closed';
+  /**
+   * How urgent the problem is. Sets the deadline: Urgent 4h, High 24h, Normal 72h, Low 7 days.
+   */
+  priority: 'low' | 'normal' | 'high' | 'urgent';
+  /**
+   * Who reported the problem. Start typing a name to search.
+   */
+  customer: number | Customer;
+  /**
+   * Who is working on it. Required before the ticket can move past Open. Agents can only pick themselves.
+   */
+  assignee?: (number | null) | User;
+  /**
+   * Topics, used for filtering and reporting. Pick any that apply.
+   */
+  tags?: (number | Tag)[] | null;
+  /**
+   * Deadline, calculated from the priority and the creation time. Not editable.
+   */
+  dueAt?: string | null;
+  /**
+   * Calculated: the deadline has passed and the ticket is not resolved or closed.
+   */
+  overdue?: boolean | null;
+  /**
+   * Set automatically when the ticket becomes Resolved.
+   */
+  resolvedAt?: string | null;
+  /**
+   * Set automatically when the ticket becomes Closed.
+   */
+  closedAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments".
+ */
+export interface Comment {
+  id: number;
+  /**
+   * The ticket this comment belongs to.
+   */
+  ticket: number | Ticket;
+  /**
+   * The reply or note. Plain text, up to 5000 characters.
+   */
+  body: string;
+  /**
+   * Tick for a note that only staff should see. Leave unticked for a reply to the customer.
+   */
+  internal?: boolean | null;
+  /**
+   * Up to 5 files: PNG, JPEG, WebP, GIF, PDF or plain text, 4 MB each.
+   */
+  attachments?: (number | Attachment)[] | null;
+  /**
+   * Set automatically to the person who wrote the comment.
+   */
+  author?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attachments".
+ */
+export interface Attachment {
+  id: number;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
  */
 export interface User {
-  id: string;
+  id: number;
+  name: string;
+  /**
+   * Admin: full access, including users, customers and tags. Agent: works tickets and comments; customers are read-only.
+   */
+  role: 'admin' | 'agent';
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -145,29 +273,64 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media".
+ * via the `definition` "customers".
  */
-export interface Media {
-  id: string;
-  alt: string;
+export interface Customer {
+  id: number;
+  /**
+   * Full name of the contact person.
+   */
+  name: string;
+  /**
+   * Address replies are sent to. Must be unique: one record per person.
+   */
+  email: string;
+  /**
+   * Organisation the contact belongs to. Leave empty for individuals.
+   */
+  company?: string | null;
+  /**
+   * Subscription tier. Informational: agents use it to judge how urgent a ticket is.
+   */
+  plan: 'free' | 'pro' | 'enterprise';
+  /**
+   * Internal notes about this customer. Never shown to the customer.
+   */
+  notes?: string | null;
+  /**
+   * Tickets opened by this customer. Create or open one without leaving the page.
+   */
+  tickets?: {
+    docs?: (number | Ticket)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
   updatedAt: string;
   createdAt: string;
-  url?: string | null;
-  thumbnailURL?: string | null;
-  filename?: string | null;
-  mimeType?: string | null;
-  filesize?: number | null;
-  width?: number | null;
-  height?: number | null;
-  focalX?: number | null;
-  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tags".
+ */
+export interface Tag {
+  id: number;
+  /**
+   * Short topic label, e.g. "billing". Must be unique.
+   */
+  name: string;
+  /**
+   * When agents should apply this tag.
+   */
+  description?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
-  id: string;
+  id: number;
   key: string;
   data:
     | {
@@ -184,20 +347,36 @@ export interface PayloadKv {
  * via the `definition` "payload-locked-documents".
  */
 export interface PayloadLockedDocument {
-  id: string;
+  id: number;
   document?:
     | ({
-        relationTo: 'users';
-        value: string | User;
+        relationTo: 'tickets';
+        value: number | Ticket;
       } | null)
     | ({
-        relationTo: 'media';
-        value: string | Media;
+        relationTo: 'comments';
+        value: number | Comment;
+      } | null)
+    | ({
+        relationTo: 'customers';
+        value: number | Customer;
+      } | null)
+    | ({
+        relationTo: 'attachments';
+        value: number | Attachment;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'tags';
+        value: number | Tag;
       } | null);
   globalSlug?: string | null;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   updatedAt: string;
   createdAt: string;
@@ -207,10 +386,10 @@ export interface PayloadLockedDocument {
  * via the `definition` "payload-preferences".
  */
 export interface PayloadPreference {
-  id: string;
+  id: number;
   user: {
     relationTo: 'users';
-    value: string | User;
+    value: number | User;
   };
   key?: string | null;
   value?:
@@ -230,7 +409,7 @@ export interface PayloadPreference {
  * via the `definition` "payload-migrations".
  */
 export interface PayloadMigration {
-  id: string;
+  id: number;
   name?: string | null;
   batch?: number | null;
   updatedAt: string;
@@ -238,9 +417,75 @@ export interface PayloadMigration {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tickets_select".
+ */
+export interface TicketsSelect<T extends boolean = true> {
+  subject?: T;
+  description?: T;
+  comments?: T;
+  status?: T;
+  priority?: T;
+  customer?: T;
+  assignee?: T;
+  tags?: T;
+  dueAt?: T;
+  overdue?: T;
+  resolvedAt?: T;
+  closedAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "comments_select".
+ */
+export interface CommentsSelect<T extends boolean = true> {
+  ticket?: T;
+  body?: T;
+  internal?: T;
+  attachments?: T;
+  author?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "customers_select".
+ */
+export interface CustomersSelect<T extends boolean = true> {
+  name?: T;
+  email?: T;
+  company?: T;
+  plan?: T;
+  notes?: T;
+  tickets?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "attachments_select".
+ */
+export interface AttachmentsSelect<T extends boolean = true> {
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
   updatedAt?: T;
   createdAt?: T;
   email?: T;
@@ -261,21 +506,13 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "media_select".
+ * via the `definition` "tags_select".
  */
-export interface MediaSelect<T extends boolean = true> {
-  alt?: T;
+export interface TagsSelect<T extends boolean = true> {
+  name?: T;
+  description?: T;
   updatedAt?: T;
   createdAt?: T;
-  url?: T;
-  thumbnailURL?: T;
-  filename?: T;
-  mimeType?: T;
-  filesize?: T;
-  width?: T;
-  height?: T;
-  focalX?: T;
-  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
