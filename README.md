@@ -3,8 +3,8 @@
 A support ticket tracker: an admin panel for a support team, built with Payload CMS on
 managed Postgres and S3-compatible object storage.
 
-- **Live:** _added after deployment_
-- **Logins:** an admin and an agent demo account. The passwords are in the submission
+- **Live:** https://support-desk-phi-seven.vercel.app
+- **Logins:** `admin@example.com` (admin) and `agent@example.com` (agent). The passwords are in the submission
   message, not in this repository.
 
 ## What is in it
